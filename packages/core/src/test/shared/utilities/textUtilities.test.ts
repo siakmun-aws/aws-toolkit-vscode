@@ -13,6 +13,14 @@ import {
     sanitizeFilename,
     toSnakeCase,
     undefinedIfEmpty,
+    stripNewLinesAndComments,
+    toTitleCase,
+    encodeHTML,
+    getRandomString,
+    toBase64URL,
+    decodeBase64,
+    matchesPattern,
+    addCodiconToString,
 } from '../../../shared/utilities/textUtilities'
 
 describe('textUtilities', async function () {
@@ -162,4 +170,122 @@ describe('undefinedIfEmpty', function () {
             assert.strictEqual(undefinedIfEmpty(testCases.input), testCases.output)
         })
     }
+})
+
+describe('stripNewLinesAndComments', function () {
+    it('removes single-line comments', function () {
+        assert.strictEqual(stripNewLinesAndComments('hello // world'), 'hello ')
+    })
+
+    it('removes block comments', function () {
+        assert.strictEqual(stripNewLinesAndComments('hello /* block */ world'), 'hello  world')
+    })
+
+    it('joins multi-line input into single line', function () {
+        assert.strictEqual(stripNewLinesAndComments('line1\nline2\nline3'), 'line1line2line3')
+    })
+
+    it('handles input with no comments unchanged (except newline removal)', function () {
+        assert.strictEqual(stripNewLinesAndComments('just plain text'), 'just plain text')
+    })
+})
+
+describe('toTitleCase', function () {
+    it('capitalizes first letter of lowercase string', function () {
+        assert.strictEqual(toTitleCase('hello'), 'Hello')
+    })
+
+    it('handles already-capitalized string', function () {
+        assert.strictEqual(toTitleCase('Hello'), 'Hello')
+    })
+
+    it('handles single character', function () {
+        assert.strictEqual(toTitleCase('a'), 'A')
+    })
+
+    it('handles empty string', function () {
+        assert.strictEqual(toTitleCase(''), '')
+    })
+})
+
+describe('encodeHTML', function () {
+    it('encodes < to &lt;', function () {
+        assert.strictEqual(encodeHTML('<'), '&lt;')
+    })
+
+    it('encodes > to &gt;', function () {
+        assert.strictEqual(encodeHTML('>'), '&gt;')
+    })
+
+    it('encodes both in a string like <script>alert(1)</script>', function () {
+        assert.strictEqual(encodeHTML('<script>alert(1)</script>'), '&lt;script&gt;alert(1)&lt;/script&gt;')
+    })
+
+    it('leaves strings without < or > unchanged', function () {
+        assert.strictEqual(encodeHTML('hello world'), 'hello world')
+    })
+})
+
+describe('getRandomString', function () {
+    it('returns string of default length 32', function () {
+        assert.strictEqual(getRandomString().length, 32)
+    })
+
+    it('returns string of specified length', function () {
+        assert.strictEqual(getRandomString(10).length, 10)
+        assert.strictEqual(getRandomString(64).length, 64)
+    })
+
+    it('contains only alphanumeric characters', function () {
+        const result = getRandomString(100)
+        assert.ok(/^[A-Za-z0-9]+$/.test(result))
+    })
+})
+
+describe('toBase64URL', function () {
+    it('replaces + with -', function () {
+        assert.strictEqual(toBase64URL('abc+def'), 'abc-def')
+    })
+
+    it('replaces / with _', function () {
+        assert.strictEqual(toBase64URL('abc/def'), 'abc_def')
+    })
+
+    it('removes trailing = padding', function () {
+        assert.strictEqual(toBase64URL('abc=='), 'abc')
+    })
+
+    it('handles string with no special chars unchanged', function () {
+        assert.strictEqual(toBase64URL('abcdef'), 'abcdef')
+    })
+})
+
+describe('decodeBase64', function () {
+    it('decodes a known base64 string to expected output', function () {
+        assert.strictEqual(decodeBase64('SGVsbG8gV29ybGQ='), 'Hello World')
+    })
+})
+
+describe('matchesPattern', function () {
+    it('returns true when source includes target string', function () {
+        assert.strictEqual(matchesPattern('hello world', 'world'), true)
+    })
+
+    it('returns false when source does not include target string', function () {
+        assert.strictEqual(matchesPattern('hello world', 'xyz'), false)
+    })
+
+    it('returns true when source matches RegExp', function () {
+        assert.strictEqual(matchesPattern('hello world', /^hello/), true)
+    })
+
+    it('returns false when source does not match RegExp', function () {
+        assert.strictEqual(matchesPattern('hello world', /^world/), false)
+    })
+})
+
+describe('addCodiconToString', function () {
+    it('prepends codicon syntax to text', function () {
+        assert.strictEqual(addCodiconToString('check', 'Done'), '$(check) Done')
+    })
 })

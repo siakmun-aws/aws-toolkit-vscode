@@ -31,6 +31,12 @@ import {
     isPresent,
     partialClone,
     inspect,
+    pushIf,
+    assign,
+    partition,
+    CircularBuffer,
+    findAsync,
+    toRecord,
 } from '../../../shared/utilities/collectionUtils'
 import * as CloudWatchLogs from '@aws-sdk/client-cloudwatch-logs'
 import { asyncGenerator } from '../../../shared/utilities/collectionUtils'
@@ -801,6 +807,130 @@ describe('CollectionUtils', async function () {
                 },
                 objInArray: [{ shortString: '11', longString: '11...' }],
             })
+        })
+    })
+
+    describe('pushIf', function () {
+        it('pushes elements when condition is true', function () {
+            const arr: number[] = [1, 2]
+            pushIf(arr, true, 3, 4)
+            assert.deepStrictEqual(arr, [1, 2, 3, 4])
+        })
+
+        it('does not push when condition is false', function () {
+            const arr: number[] = [1, 2]
+            pushIf(arr, false, 3, 4)
+            assert.deepStrictEqual(arr, [1, 2])
+        })
+
+        it('returns the array', function () {
+            const arr: number[] = [1]
+            const result = pushIf(arr, true, 2)
+            assert.strictEqual(result, arr)
+        })
+
+        it('supports multiple elements', function () {
+            const arr: string[] = []
+            pushIf(arr, true, 'a', 'b', 'c')
+            assert.deepStrictEqual(arr, ['a', 'b', 'c'])
+        })
+    })
+
+    describe('assign', function () {
+        it('copies defined properties into target', function () {
+            const target: Record<string, any> = { a: 1 }
+            assign({ b: 2 } as any, target)
+            assert.strictEqual(target.b, 2)
+        })
+
+        it('skips undefined values', function () {
+            const target: Record<string, any> = { a: 1 }
+            assign({ a: undefined, b: 2 } as any, target)
+            assert.strictEqual(target.a, 1)
+            assert.strictEqual(target.b, 2)
+        })
+
+        it('overwrites existing properties in target', function () {
+            const target: Record<string, any> = { a: 1 }
+            assign({ a: 99 } as any, target)
+            assert.strictEqual(target.a, 99)
+        })
+    })
+
+    describe('partition', function () {
+        it('splits iterable into batches of given size', function () {
+            const result = [...partition([1, 2, 3, 4, 5], 2)]
+            assert.deepStrictEqual(result, [[1, 2], [3, 4], [5]])
+        })
+
+        it('handles last batch being smaller', function () {
+            const result = [...partition([1, 2, 3], 2)]
+            assert.deepStrictEqual(result, [[1, 2], [3]])
+        })
+
+        it('handles empty iterable', function () {
+            const result = [...partition([], 3)]
+            assert.deepStrictEqual(result, [])
+        })
+
+        it('handles size equal to iterable length', function () {
+            const result = [...partition([1, 2, 3], 3)]
+            assert.deepStrictEqual(result, [[1, 2, 3]])
+        })
+    })
+
+    describe('CircularBuffer', function () {
+        it('add and contains work for values within capacity', function () {
+            const buf = new CircularBuffer(3)
+            buf.add(1)
+            buf.add(2)
+            buf.add(3)
+            assert.strictEqual(buf.contains(1), true)
+            assert.strictEqual(buf.contains(2), true)
+            assert.strictEqual(buf.contains(3), true)
+        })
+
+        it('evicts oldest value when capacity exceeded', function () {
+            const buf = new CircularBuffer(2)
+            buf.add(1)
+            buf.add(2)
+            buf.add(3)
+            assert.strictEqual(buf.contains(1), false)
+            assert.strictEqual(buf.contains(2), true)
+            assert.strictEqual(buf.contains(3), true)
+        })
+
+        it('clear removes all values', function () {
+            const buf = new CircularBuffer(3)
+            buf.add(1)
+            buf.add(2)
+            buf.clear()
+            assert.strictEqual(buf.contains(1), false)
+            assert.strictEqual(buf.contains(2), false)
+        })
+    })
+
+    describe('findAsync', function () {
+        it('returns first item matching async predicate', async function () {
+            const result = await findAsync([1, 2, 3, 4], async (n) => n > 2)
+            assert.strictEqual(result, 3)
+        })
+
+        it('returns undefined when no item matches', async function () {
+            const result = await findAsync([1, 2, 3], async (n) => n > 10)
+            assert.strictEqual(result, undefined)
+        })
+    })
+
+    describe('toRecord', function () {
+        it('creates record from keys using mapping function', function () {
+            const result = toRecord(['a', 'b', 'c'] as const, (key) => key.toUpperCase())
+            assert.deepStrictEqual(result, { a: 'A', b: 'B', c: 'C' })
+        })
+
+        it('handles empty iterable', function () {
+            const result = toRecord([] as string[], (key) => key)
+            assert.deepStrictEqual(result, {})
         })
     })
 })
